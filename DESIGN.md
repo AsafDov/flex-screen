@@ -32,7 +32,10 @@ hardware V2.0. The 7", 9" and 10.1" are the same board and code.
 - 1024×600 IPS over MIPI-DSI (2 lanes, EK79007 controller, 51 MHz pixel clock, ~55 Hz),
   GT911 touch on I2C (SDA 45, SCL 46, reset 40, INT 42), backlight enable on GPIO 31,
   panel reset on GPIO 41; the SoC's LDO 3 (2.5 V) powers the DSI PHY
-- ESP32-P4 rev 3 (dual-core RISC-V, 360-400 MHz), 32 MB PSRAM at 200 MHz, 16 MB flash; an
+- ESP32-P4 rev 1.3 on ours (AliExpress; an early hardware version, with the same pins and
+  timings as V2.0), dual-core RISC-V at 360 MHz; V2.0 boards have rev 3 (400 MHz) and need
+  `env:crowpanel-p4-r3`. A rev 3 build faults on rev 1 at the bootloader's first
+  instruction. 32 MB PSRAM at 200 MHz, 16 MB flash; an
   ESP32-C6 beside it for Wi-Fi 6 (unused)
 - Two USB-C ports: native USB (the P4's high-speed OTG, used for the PC link) and UART
   through a CH340K (first flash, logs)

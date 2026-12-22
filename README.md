@@ -91,7 +91,10 @@ no ESP-IDF rebuild). The UI is drawn at 800×480 as on the Waveshare deck, and t
 accelerator scales it ×1.25 to fill the 1024×600 panel's height, with 12 px of black either
 side. Flash it the first time through the board's UART port (USB-C, with a CH340), then plug
 the PC into the board's native USB port: that one carries the link, the keyboard and later
-updates. The companion doesn't offer its own (ESP32-S3) firmware to a P4 deck.
+updates. The companion doesn't offer its own (ESP32-S3) firmware to a P4 deck. The default
+build is for boards with a revision 1 chip (early hardware, as AliExpress often sells);
+`-e crowpanel-p4-r3` builds for Elecrow's V2.0 boards with a revision 3 chip. `esptool
+chip-id` tells which.
 
 ```powershell
 pio run -d firmware/crowpanel-p4 -e crowpanel-p4-esptool -t upload   # first flash, UART port

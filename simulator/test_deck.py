@@ -2369,7 +2369,11 @@ def ota_start(d: Deck, image: bytes, version: str = '0.21.0') -> dict:
 def test_firmware_update(d: Deck) -> None:
     """Last: a finished update restarts the simulator, as the deck restarts into its new firmware."""
     d.page(0)
-    image = b'\xe9' + bytes(3 * 4096 + 99)  # three full parts and a short one
+    # Three full parts and a short one. Bytes 12-13: the chip it's built for, the S3 (9),
+    # which the simulator is.
+    image = bytearray(b'\xe9' + bytes(3 * 4096 + 99))
+    image[12] = 9
+    image = bytes(image)
     check('firmware: the deck takes an update', ota_start(d, image).get('t') == 'ota_ready')
     d.settle()
     check('firmware: it says so over every page', on_screen(d, 'Updating the deck', exact=True))
@@ -2409,6 +2413,18 @@ def test_firmware_update(d: Deck) -> None:
     d.send({'t': 'ota_data', 'off': 0, 'b64': base64.b64encode(b'\x00' * 4096).decode()})
     error = d.wait_for(lambda m: m.get('t') in ('ota_ack', 'ota_error'), since=mark)
     check('firmware: something not a firmware image is refused', error.get('t') == 'ota_error', str(error))
+
+    p4_image = bytearray(image)
+    p4_image[12] = 0x12  # the ESP32-P4
+    mark = d.mark()
+    d.send({'t': 'ota', 'size': len(p4_image)})
+    d.wait_for(lambda m: m.get('t') in ('ota_ready', 'ota_error'), since=mark)
+    mark = d.mark()
+    d.send({'t': 'ota_data', 'off': 0, 'b64': base64.b64encode(bytes(p4_image[:4096])).decode()})
+    error = d.wait_for(lambda m: m.get('t') in ('ota_ack', 'ota_error'), since=mark)
+    check('firmware: an image for another chip is refused',
+          error.get('t') == 'ota_error' and 'another chip' in error.get('msg', ''), str(error))
+    d.settle()
 
     ota_start(d, image)
     ota_send(d, image)
