@@ -2,6 +2,7 @@
 companion/bin/
 companion/obj/
 firmware/.pio/
+firmware/crowpanel-p4/.pio/
 vscode-ext/node_modules/
 vscode-ext/out/
 *.vsix

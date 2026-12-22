@@ -140,6 +140,7 @@ void sendHello() {
   JsonDocument doc;
   doc["t"] = "hello";
   doc["fw"] = kFirmwareVersion;
+  doc["chip"] = CONFIG_IDF_TARGET;  // "esp32s3" (Waveshare) or "esp32p4" (CrowPanel)
   doc["w"] = board::kWidth;
   doc["h"] = board::kHeight;
   doc["reset"] = resetReason();
@@ -973,6 +974,11 @@ void handleOta(const char *t, const JsonDocument &doc) {
     // An app image starts with 0xE9 (Update.write() says so too, but the parts only reach
     // it at the end now).
     if (received == 0 && n && chunk[0] != 0xE9) return otaFail("not a firmware image");
+    // Bytes 12-13: the chip it was built for. An S3 image on the P4 board (or the other way
+    // round) can't start, so don't write it at all.
+    if (received == 0 && n >= 14 && (chunk[12] | (chunk[13] << 8)) != CONFIG_IDF_FIRMWARE_CHIP_ID) {
+      return otaFail("built for another chip (" CONFIG_IDF_TARGET " here)");
+    }
     if (received + n > ota_size) return otaFail("more than the size given");
     if (ota_image) {
       memcpy(ota_image + received, chunk, n);

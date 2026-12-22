@@ -37,8 +37,10 @@ def _stop_companion():
 
 
 def _start_companion(source, target, env):
+    # From firmware/ (the S3 deck) or firmware/crowpanel-p4/.
     project = env.subst("$PROJECT_DIR")
-    builds = glob.glob(os.path.join(project, "..", "companion", "bin", "*", "*", COMPANION_EXE))
+    builds = [b for up in ("..", os.path.join("..", ".."))
+              for b in glob.glob(os.path.join(project, up, "companion", "bin", "*", "*", COMPANION_EXE))]
     if not builds:
         print("deck_port: companion build not found; start it yourself")
         return

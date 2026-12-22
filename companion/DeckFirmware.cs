@@ -35,6 +35,9 @@ sealed class DeckFirmware
     readonly BlockingCollection<JsonNode> _replies = new();
     volatile bool _running;
     volatile string? _deckVersion;
+    // The deck's chip, from its hello ("esp32s3", "esp32p4"; firmware before the CrowPanel
+    // ESP32-P4 port says nothing: an S3). The image this companion brings is for the S3 only.
+    volatile string _deckChip = "esp32s3";
     string _offeredFor = "";
     bool _toldNewer;
 
@@ -71,7 +74,8 @@ sealed class DeckFirmware
     public void RefreshMenu()
     {
         var deck = _deckVersion;
-        var offer = !_running && Bundled != null && deck != null && _link.PortName != null && Compare(deck, Bundled.Version) < 0;
+        var offer = !_running && Bundled != null && deck != null && _link.PortName != null && DeckTakesBundled &&
+                    Compare(deck, Bundled.Version) < 0;
         MenuItem.Visible = _running || offer;
         MenuItem.Enabled = !_running;
         MenuItem.Text = _running ? Status ?? "Updating the deck…" : $"Update the deck's firmware to {Bundled?.Version}…";
@@ -83,14 +87,23 @@ sealed class DeckFirmware
         if (_running && (t == "hello" || t.StartsWith("ota", StringComparison.Ordinal))) _replies.Add(message);
         if (t != "hello") return;
         _deckVersion = (string?)message["fw"];
+        _deckChip = (string?)message["chip"] ?? "esp32s3";
         if (!_running) Offer();
     }
+
+    bool DeckTakesBundled => _deckChip == "esp32s3";
 
     /// <summary>On the deck's hello: if it runs older firmware than this companion brings, says so (once per version).</summary>
     void Offer()
     {
         var deck = _deckVersion;
         if (Bundled == null || deck == null) return;
+        if (!DeckTakesBundled)
+        {
+            if (_offeredFor != deck) Log.Write($"firmware: the deck is an {_deckChip}; this companion's image is for the ESP32-S3, so it isn't offered");
+            _offeredFor = deck;
+            return;
+        }
         var order = Compare(deck, Bundled.Version);
         if (order > 0 && !_toldNewer)
         {

@@ -7,7 +7,8 @@
 A 7" touch deck that sits beside the keyboard and handles the parts of the workday outside
 the editor: audio, meetings and the calendar, tasks, Claude Code, builds, git, windows and
 the clipboard. It's a Waveshare **ESP32-S3-Touch-LCD-7** (800×480, capacitive touch) on one
-USB-C cable, driven by a small Windows tray app.
+USB-C cable, driven by a small Windows tray app. The firmware also runs on Elecrow's
+**CrowPanel Advanced ESP32-P4** (7", 9" or 10.1", 1024×600): see [Firmware](#firmware).
 
 ## Features
 
@@ -84,6 +85,19 @@ The second one goes through the UART port and the ROM bootloader: hold BOOT, tap
 go of BOOT, and tap RESET again after flashing. `backup/` holds the board's factory firmware
 and how to restore it.
 
+**CrowPanel Advanced ESP32-P4.** The same firmware, built for the P4 from
+`firmware/crowpanel-p4/` (a project of its own, in PlatformIO's usual `~/.platformio`, with
+no ESP-IDF rebuild). The UI is drawn at 800×480 as on the Waveshare deck, and the P4's pixel
+accelerator scales it ×1.25 to fill the 1024×600 panel's height, with 12 px of black either
+side. Flash it the first time through the board's UART port (USB-C, with a CH340), then plug
+the PC into the board's native USB port: that one carries the link, the keyboard and later
+updates. The companion doesn't offer its own (ESP32-S3) firmware to a P4 deck.
+
+```powershell
+pio run -d firmware/crowpanel-p4 -e crowpanel-p4-esptool -t upload   # first flash, UART port
+pio run -d firmware/crowpanel-p4 -t upload                           # later, over the link
+```
+
 ### Profiles
 Your settings live in a **profile**: the accounts, which calendars and task lists show,
 the shortcuts, the context bar's keys and your own sites. Keep several (work and home) and
@@ -112,7 +126,7 @@ The deck's UI also runs on the PC, with tests that tap through every feature:
 
 | Folder | What's in it |
 |---|---|
-| `firmware/` | The deck: pages, tiles, touch, the USB link |
+| `firmware/` | The deck: pages, tiles, touch, the USB link; `firmware/crowpanel-p4/` builds it for the CrowPanel ESP32-P4 |
 | `companion/` | The Windows tray app; each app's keys and call controls in `companion/Integrations/<App>/` |
 | `vscode-ext/` | The VS Code extension |
 | `chrome-ext/` | The browser extension (Chrome and Edge) |

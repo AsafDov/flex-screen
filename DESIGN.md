@@ -26,6 +26,28 @@ Waveshare **ESP32-S3-Touch-LCD-7**, touch version (AliExpress item 1005009051165
   boot (as COM8) and then drops off. The first flash goes through the UART port, or
   through download mode (hold BOOT, tap RESET).
 
+**Second board (branch `crowpanel-p4`, 2026-12-22):** Elecrow **CrowPanel Advanced ESP32-P4**,
+hardware V2.0. The 7", 9" and 10.1" are the same board and code.
+
+- 1024×600 IPS over MIPI-DSI (2 lanes, EK79007 controller, 51 MHz pixel clock, ~55 Hz),
+  GT911 touch on I2C (SDA 45, SCL 46, reset 40, INT 42), backlight enable on GPIO 31,
+  panel reset on GPIO 41; the SoC's LDO 3 (2.5 V) powers the DSI PHY
+- ESP32-P4 rev 3 (dual-core RISC-V, 360-400 MHz), 32 MB PSRAM at 200 MHz, 16 MB flash; an
+  ESP32-C6 beside it for Wi-Fi 6 (unused)
+- Two USB-C ports: native USB (the P4's high-speed OTG, used for the PC link) and UART
+  through a CH340K (first flash, logs)
+- The UI stays at 800×480: LVGL draws into two buffers of its own, and the P4's pixel
+  accelerator (PPA) scales each finished frame ×1.25 into the panel's back frame buffer at
+  (12, 0), 1000×600; touches are mapped back. A native 1024×600 layout would need every
+  page's numbers redone.
+- Built from `firmware/crowpanel-p4/` with Arduino's stock P4 libraries (they already have
+  TinyUSB, PSRAM, the DSI and PPA drivers), in `~/.platformio`: in `~/.platformio-deck` a
+  build without the S3's `custom_sdkconfig` would reinstall the framework over its rebuild.
+- The board code is picked by the chip: `board.cpp` (S3) or `board_p4.cpp` (P4), with the
+  GT911 code shared in `touch_gt911.cpp`; `display.cpp` has both drawing paths. The hello
+  says `chip`, the deck refuses an update image built for the other chip, and the companion
+  offers its S3 image only to an S3 deck.
+
 **The canvas is drawn at 1024×600** (Waveshare's separate "7B" board). Ours is the same
 7" glass at 800×480, so scaling the layout by 0.78 keeps every button the same physical
 size; only pixel density drops. Text the canvas sets below ~15px gets bumped so nothing
