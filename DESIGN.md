@@ -39,10 +39,19 @@ hardware V2.0. The 7", 9" and 10.1" are the same board and code.
   ESP32-C6 beside it for Wi-Fi 6 (unused)
 - Two USB-C ports: native USB (the P4's high-speed OTG, used for the PC link) and UART
   through a CH340K (first flash, logs)
-- The UI stays at 800×480: LVGL draws into two buffers of its own, and the P4's pixel
-  accelerator (PPA) scales each finished frame ×1.25 into the panel's back frame buffer at
-  (12, 0), 1000×600; touches are mapped back. A native 1024×600 layout would need every
-  page's numbers redone.
+- The UI stays at 800×480: LVGL draws into one buffer of its own, and the P4's pixel
+  accelerator (PPA) scales it ×1.25 into the panel's back frame buffer at (12, 0),
+  1000×600; touches are mapped back. A native 1024×600 layout would need every page's
+  numbers redone.
+- Speed (2026-12-23): scaling the whole frame takes 19.5 ms, a third of a full redraw
+  (52–58 ms), so each frame scales only the areas LVGL redrew (this frame's and the last's,
+  since there are two panel buffers), on multiples of 4 UI pixels (= 5 panel pixels). The
+  PPA blends neighbouring pixels (bilinear), so a piece is scaled with a 4 px border into a
+  scratch buffer and only the piece is copied over (×1, exact): checked pixel for pixel
+  against the whole frame. Past a third of the screen one whole pass is quicker. The panel
+  takes the new buffer at its next frame end while LVGL already draws the next frame. One
+  LVGL buffer instead of two drops LVGL's copying of each frame's changes. Over the demo:
+  LVGL 19.2% → 11.9% of the loop, vsync waits 3.4% → 0.1%, passes over 50 ms 87 → 33.
 - Built from `firmware/crowpanel-p4/` with Arduino's stock P4 libraries (they already have
   TinyUSB, PSRAM, the DSI and PPA drivers), in `~/.platformio`: in `~/.platformio-deck` a
   build without the S3's `custom_sdkconfig` would reinstall the framework over its rebuild.

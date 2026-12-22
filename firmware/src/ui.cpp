@@ -652,6 +652,7 @@ void bench() {
   const uint32_t n = lv_tabview_get_tab_count(tabview);
   char line[200];
   int len = snprintf(line, sizeof(line), "bench @%u MHz: full redraw ms (without vsync wait):", unsigned(getCpuFrequencyMhz()));
+  const uint32_t scale0 = display::scaleUs();
   for (uint32_t i = 0; i < n && len < int(sizeof(line)); i++) {
     lv_tabview_set_active(tabview, i, LV_ANIM_OFF);
     uint32_t best = UINT32_MAX, best_draw = UINT32_MAX;
@@ -667,6 +668,7 @@ void bench() {
     }
     len += snprintf(line + len, sizeof(line) - len, " %u (%u)", unsigned(best), unsigned(best_draw));
   }
+  const uint32_t scaled_us = display::scaleUs() - scale0;
   lv_tabview_set_active(tabview, tab, LV_ANIM_OFF);
   lv_obj_invalidate(lv_screen_active());
   uint32_t vsyncs1, refilled1;
@@ -709,6 +711,8 @@ void bench() {
           int(before_v) - int(before_f), unsigned(during_v), int(during_v) - int(during_f));
   vsyncs_last = vsyncs1;
   refilled_last = refilled1;
+  // The CrowPanel: the part of each full redraw that's the accelerator scaling it onto the panel.
+  if (scaled_us) pc::log("bench: scaling onto the panel %u us of each redraw", unsigned(scaled_us / (3 * n)));
 }
 
 }  // namespace

@@ -12,6 +12,10 @@ void begin();
 // Microseconds spent waiting for vsync since boot (the benchmark subtracts it).
 uint32_t vsyncWaitUs();
 
+// Microseconds spent scaling the UI onto the panel since boot (the CrowPanel's pixel
+// accelerator, included in the draw time); 0 on the S3, which draws straight into its panel.
+uint32_t scaleUs();
+
 // Since boot: the panel's vsyncs, and frames its bounce buffers were refilled all the way
 // through. Fewer frames than vsyncs means refills fell behind the scan (a torn or
 // flickering frame); the benchmark logs both.
@@ -21,7 +25,9 @@ void panelCounts(uint32_t &vsyncs, uint32_t &frames);
 uint32_t lastTouchMs();
 
 // The frame buffer the panel is showing (RGB565, kWidth x kHeight), or null before the
-// first frame. LVGL draws into the other one, so it holds still between loop passes.
+// first frame. LVGL draws into the other one, so it holds still between loop passes. (On
+// the CrowPanel it's LVGL's one buffer, which the panel shows scaled; LVGL draws into it
+// only during its passes, so it holds still between them too.)
 const void *frontBuffer();
 
 // After a flash write while the panel runs (keeping new firmware): the panel is created
