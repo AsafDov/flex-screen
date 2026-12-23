@@ -58,7 +58,10 @@ hardware V2.0. The 7", 9" and 10.1" are the same board and code.
 - The board code is picked by the chip: `board.cpp` (S3) or `board_p4.cpp` (P4), with the
   GT911 code shared in `touch_gt911.cpp`; `display.cpp` has both drawing paths. The hello
   says `chip`, the deck refuses an update image built for the other chip, and the companion
-  offers its S3 image only to an S3 deck.
+  offers its image only to a deck with the chip its `firmware.json` names.
+- From 2.0.0 (2026-12-23) the CrowPanel is the deck: the install kit carries its firmware
+  (rev 1 build) instead of the S3's, and releases attach only its images. The S3 build
+  stays buildable but isn't developed or released; the r3 build isn't released either.
 
 **The canvas is drawn at 1024×600** (Waveshare's separate "7B" board). Ours is the same
 7" glass at 800×480, so scaling the layout by 0.78 keeps every button the same physical

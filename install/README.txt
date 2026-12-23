@@ -1,7 +1,7 @@
 flex-screen companion
 =====================
 
-The PC side of the flex-screen deck (Waveshare ESP32-S3-Touch-LCD-7): media, volume,
+The PC side of the flex-screen deck (Elecrow CrowPanel Advanced ESP32-P4): media, volume,
 mixer and audio devices, Claude Code status, VS Code terminal and build results, and git.
 
 Install

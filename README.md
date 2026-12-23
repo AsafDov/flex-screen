@@ -6,9 +6,10 @@
 
 A 7" touch deck that sits beside the keyboard and handles the parts of the workday outside
 the editor: audio, meetings and the calendar, tasks, Claude Code, builds, git, windows and
-the clipboard. It's a Waveshare **ESP32-S3-Touch-LCD-7** (800×480, capacitive touch) on one
-USB-C cable, driven by a small Windows tray app. The firmware also runs on Elecrow's
-**CrowPanel Advanced ESP32-P4** (7", 9" or 10.1", 1024×600): see [Firmware](#firmware).
+the clipboard. It's an Elecrow **CrowPanel Advanced ESP32-P4** (7", 1024×600, capacitive
+touch) on one USB-C cable, driven by a small Windows tray app. It started on a Waveshare
+**ESP32-S3-Touch-LCD-7** (800×480); that board's build is still in the repo but no longer
+developed, and releases since 2.0.0 carry only the CrowPanel's firmware.
 
 ## Features
 
@@ -41,7 +42,7 @@ Every feature in detail: [docs/features.md](docs/features.md).
 ## How it fits together
 
 ```
-ESP32-S3 deck ──USB (serial + keyboard)──► Companion (Windows tray app, C#)
+ESP32-P4 deck ──USB (serial + keyboard)──► Companion (Windows tray app, C#)
                                               ▲            ▲            ▲
                          VS Code extension ───┘            │            └─── Browser extension (optional)
                                                  Claude Code hooks
@@ -72,34 +73,31 @@ Optional, each with its own guide:
 - The browser extension, Teams calls and VS Code Remote-SSH: [install/README.txt](install/README.txt)
 
 ### Firmware
-The companion keeps the deck's firmware up to date. To build and flash it yourself you need
-PlatformIO (run it from PowerShell). The first build downloads ESP-IDF's toolchain into
-`~/.platformio-deck` and takes about 25 minutes, later ones a few. From the repo root:
+The companion keeps the deck's firmware up to date. The first time, flash it through the
+board's UART port (USB-C, with a CH340): download `flex-screen-crowpanel-p4-factory-X.bin`
+from the release and write it at 0x0 with esptool (hold BOOT, tap RESET, let go of BOOT),
+then plug the PC into the board's native USB port, which carries the link, the keyboard and
+later updates. The release's notes have the commands.
 
-```powershell
-pio run -d firmware -t upload                     # a deck already running flex-screen
-pio run -d firmware -e deck-esptool -t upload     # first flash, or a deck that won't start
-```
-
-The second one goes through the UART port and the ROM bootloader: hold BOOT, tap RESET, let
-go of BOOT, and tap RESET again after flashing. `backup/` holds the board's factory firmware
-and how to restore it.
-
-**CrowPanel Advanced ESP32-P4.** The same firmware, built for the P4 from
-`firmware/crowpanel-p4/` (a project of its own, in PlatformIO's usual `~/.platformio`, with
-no ESP-IDF rebuild). The UI is drawn at 800×480 as on the Waveshare deck, and the P4's pixel
-accelerator scales it ×1.25 to fill the 1024×600 panel's height, with 12 px of black either
-side. Flash it the first time through the board's UART port (USB-C, with a CH340), then plug
-the PC into the board's native USB port: that one carries the link, the keyboard and later
-updates. The companion doesn't offer its own (ESP32-S3) firmware to a P4 deck. The default
-build is for boards with a revision 1 chip (early hardware, as AliExpress often sells);
-`-e crowpanel-p4-r3` builds for Elecrow's V2.0 boards with a revision 3 chip. `esptool
-chip-id` tells which.
+To build and flash it yourself you need PlatformIO (run it from PowerShell). It builds from
+`firmware/crowpanel-p4/`, in PlatformIO's usual `~/.platformio`. From the repo root:
 
 ```powershell
 pio run -d firmware/crowpanel-p4 -e crowpanel-p4-esptool -t upload   # first flash, UART port
 pio run -d firmware/crowpanel-p4 -t upload                           # later, over the link
 ```
+
+The UI is drawn at 800×480, and the P4's pixel accelerator scales it ×1.25 to fill the
+1024×600 panel's height, with 12 px of black either side. The build is for boards with a
+revision 1 chip (early hardware, as AliExpress often sells; `esptool chip-id` tells which).
+`-e crowpanel-p4-r3` builds for Elecrow's V2.0 boards with a revision 3 chip, but isn't
+released or tried on one.
+
+**Waveshare ESP32-S3 (no longer developed).** `pio run -d firmware -t upload` builds and
+flashes the original board's firmware (the first build rebuilds ESP-IDF into
+`~/.platformio-deck`, about 25 minutes); `-e deck-esptool` is its first flash. Release
+1.4.0 is the last with an S3 image; companions from 2.0.0 on don't offer the S3 deck
+updates. `backup/` holds that board's factory firmware.
 
 ### Profiles
 Your settings live in a **profile**: the accounts, which calendars and task lists show,
@@ -129,7 +127,7 @@ The deck's UI also runs on the PC, with tests that tap through every feature:
 
 | Folder | What's in it |
 |---|---|
-| `firmware/` | The deck: pages, tiles, touch, the USB link; `firmware/crowpanel-p4/` builds it for the CrowPanel ESP32-P4 |
+| `firmware/` | The deck: pages, tiles, touch, the USB link; `firmware/crowpanel-p4/` builds it for the CrowPanel ESP32-P4, `firmware/platformio.ini` for the old Waveshare S3 |
 | `companion/` | The Windows tray app; each app's keys and call controls in `companion/Integrations/<App>/` |
 | `vscode-ext/` | The VS Code extension |
 | `chrome-ext/` | The browser extension (Chrome and Edge) |

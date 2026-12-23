@@ -19,10 +19,14 @@ namespace FlexScreen.Companion;
 /// </remarks>
 sealed class DeckFirmware
 {
-    public sealed record Image(string Version, byte[] Data, string Md5);
+    /// <summary>An image for the deck; <paramref name="Chip"/> is the hello's name for its chip ("esp32p4").</summary>
+    public sealed record Image(string Version, string Chip, byte[] Data, string Md5);
 
     const int Chunk = 4096;  // one flash sector per line, as the deck expects
-    const ushort Esp32S3 = 9;  // esp_chip_id_t in the image header
+    // esp_chip_id_t in the image header, by the name the deck's hello gives its chip. Kits
+    // from 2.0.0 on carry the CrowPanel ESP32-P4's image; older ones the Waveshare S3's.
+    static readonly Dictionary<string, ushort> ChipIds = new() { ["esp32s3"] = 9, ["esp32p4"] = 18 };
+    static readonly Dictionary<string, string> ChipNames = new() { ["esp32s3"] = "ESP32-S3", ["esp32p4"] = "ESP32-P4" };
     static readonly TimeSpan ReadyWait = TimeSpan.FromSeconds(30);   // the deck erases as it goes
     static readonly TimeSpan AckWait = TimeSpan.FromSeconds(10);
     static readonly TimeSpan DoneWait = TimeSpan.FromSeconds(30);    // reads the image back to check it
@@ -36,7 +40,7 @@ sealed class DeckFirmware
     volatile bool _running;
     volatile string? _deckVersion;
     // The deck's chip, from its hello ("esp32s3", "esp32p4"; firmware before the CrowPanel
-    // ESP32-P4 port says nothing: an S3). The image this companion brings is for the S3 only.
+    // ESP32-P4 port says nothing: an S3). Only a deck with the image's chip is offered it.
     volatile string _deckChip = "esp32s3";
     string _offeredFor = "";
     bool _toldNewer;
@@ -91,7 +95,7 @@ sealed class DeckFirmware
         if (!_running) Offer();
     }
 
-    bool DeckTakesBundled => _deckChip == "esp32s3";
+    bool DeckTakesBundled => _deckChip == Bundled?.Chip;
 
     /// <summary>On the deck's hello: if it runs older firmware than this companion brings, says so (once per version).</summary>
     void Offer()
@@ -100,7 +104,7 @@ sealed class DeckFirmware
         if (Bundled == null || deck == null) return;
         if (!DeckTakesBundled)
         {
-            if (_offeredFor != deck) Log.Write($"firmware: the deck is an {_deckChip}; this companion's image is for the ESP32-S3, so it isn't offered");
+            if (_offeredFor != deck) Log.Write($"firmware: the deck is an {_deckChip}; this companion's image is for the {ChipNames[Bundled.Chip]}, so it isn't offered");
             _offeredFor = deck;
             return;
         }
@@ -265,15 +269,15 @@ sealed class DeckFirmware
         "The deck hasn't come back since its firmware update.\n\n" +
         $"1. Unplug the deck and plug it back in. If the new firmware can't start, the deck goes back to the one it had ({from}).\n\n" +
         "2. If the screen stays dark or the deck doesn't connect, flash it through the chip's own bootloader, from a PC with " +
-        "PlatformIO and the flex-screen repo: hold BOOT, tap RESET, let go of BOOT, plug the deck's UART port into the PC, and run\n\n" +
-        "    pio run -d firmware -e deck-esptool -t upload\n\n" +
-        "Then tap RESET. The README's Setup > Firmware section has the details.",
+        "PlatformIO and the flex-screen repo: plug the deck's UART port into the PC, hold BOOT, tap RESET, let go of BOOT, and run\n\n" +
+        "    pio run -d firmware/crowpanel-p4 -e crowpanel-p4-esptool -t upload\n\n" +
+        "Then tap RESET and plug the PC back into the deck's native USB port. The README's Setup > Firmware section has the details.",
         "flex-screen: the deck didn't come back", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 
     /// <summary>
     /// firmware\firmware.json and the image it names, if both check out: its size and SHA-256,
-    /// an ESP32 app image (magic 0xE9) for the ESP32-S3, with the app description where
-    /// ESP-IDF puts it. Anything else is never sent to the deck.
+    /// an ESP32 app image (magic 0xE9) for the manifest's chip (the S3 when it names none),
+    /// with the app description where ESP-IDF puts it. Anything else is never sent to the deck.
     /// </summary>
     static Image? Load()
     {
@@ -283,16 +287,18 @@ sealed class DeckFirmware
         {
             var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
             var version = (string?)manifest["version"] ?? throw new InvalidDataException("no version");
+            var chip = (string?)manifest["chip"] ?? "esp32s3";
+            if (!ChipIds.TryGetValue(chip, out var chipId)) throw new InvalidDataException($"no deck has the chip \"{chip}\"");
             var data = File.ReadAllBytes(Path.Combine(Folder, Path.GetFileName((string?)manifest["file"] ?? "deck.bin")));
             if ((long?)manifest["size"] != data.Length) throw new InvalidDataException("the size doesn't match");
             if (!string.Equals((string?)manifest["sha256"], Convert.ToHexStringLower(SHA256.HashData(data)), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("the SHA-256 doesn't match");
             if (data.Length < 64 || data[0] != 0xE9) throw new InvalidDataException("not an ESP32 app image");
-            if (BitConverter.ToUInt16(data, 12) != Esp32S3) throw new InvalidDataException("not built for the ESP32-S3");
+            if (BitConverter.ToUInt16(data, 12) != chipId) throw new InvalidDataException($"not built for the {ChipNames[chip]}");
             if (BitConverter.ToUInt32(data, 32) != 0xABCD5432) throw new InvalidDataException("no app description");
             if (Compare(version, version) == null) throw new InvalidDataException($"the version \"{version}\" isn't x.y.z");
-            Log.Write($"firmware: {version} came with this companion ({data.Length} bytes)");
-            return new Image(version, data, Convert.ToHexStringLower(MD5.HashData(data)));
+            Log.Write($"firmware: {version} for the {ChipNames[chip]} came with this companion ({data.Length} bytes)");
+            return new Image(version, chip, data, Convert.ToHexStringLower(MD5.HashData(data)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or InvalidOperationException)
         {

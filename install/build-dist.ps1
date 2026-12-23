@@ -4,13 +4,15 @@
 #
 # Copy the zip to the other PC, unzip it and run install.cmd there, or attach it to the
 # GitHub release, where installed companions find it. The kit holds a self-contained
-# companion (no .NET needed on that PC), the deck's firmware (the companion offers to put
-# it on the deck), the VS Code extension and the install/uninstall scripts.
+# companion (no .NET needed on that PC), the deck's firmware for the CrowPanel Advanced
+# ESP32-P4 (the companion offers to put it on the deck; since 2.0.0 the kit no longer
+# carries the Waveshare S3's), the VS Code extension and the install/uninstall scripts.
 #
 # -Version is the release's: the companion's update check compares it with the newest
 # GitHub release, so it must match the release's tag (v0.21.1). It defaults to the
 # firmware's version (firmware\src\pc.h); give it for a release that only changes the PC
-# side (0.16.1 had firmware 0.16.0). Building the firmware needs PlatformIO.
+# side (0.16.1 had firmware 0.16.0). Building the firmware needs PlatformIO. Run this from
+# PowerShell: the P4 toolchain's installer refuses Git Bash.
 param([string]$Version = '')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -18,6 +20,7 @@ $dist = Join-Path $root 'dist'
 $out = Join-Path $dist 'flex-screen'
 $zip = Join-Path $dist 'flex-screen.zip'
 $firmware = Join-Path $root 'firmware'
+$p4 = Join-Path $firmware 'crowpanel-p4'
 
 $firmwareVersion = [regex]::Match((Get-Content (Join-Path $firmware 'src\pc.h') -Raw), 'kFirmwareVersion = "([^"]+)"').Groups[1].Value
 if (-not $firmwareVersion) { throw "Couldn't read the firmware's version from firmware\src\pc.h" }
@@ -36,19 +39,21 @@ dotnet publish (Join-Path $root 'companion') -c Release -r win-x64 --self-contai
 if ($LASTEXITCODE) { throw 'dotnet publish failed' }
 
 # Next to the companion's exe (install.ps1 copies it along), with what the companion checks
-# before it sends the image to the deck: its version, size and SHA-256.
-Step "Deck firmware $firmwareVersion"
+# before it sends the image to the deck: its version, chip (as the deck's hello names it),
+# size and SHA-256.
+Step "Deck firmware $firmwareVersion for the CrowPanel ESP32-P4"
 $pio = Get-Command pio -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1
 if (-not $pio) { $pio = Join-Path $env:USERPROFILE '.platformio\penv\Scripts\pio.exe' }
 if (-not (Test-Path $pio)) { throw 'PlatformIO not found; the kit needs it to build the deck firmware' }
-& $pio run -d $firmware -e deck
+& $pio run -d $p4 -e crowpanel-p4
 if ($LASTEXITCODE) { throw 'pio run failed' }
-$bin = Join-Path $firmware '.pio\build\deck\firmware.bin'
+$bin = Join-Path $p4 '.pio\build\crowpanel-p4\firmware.bin'
 $fw = Join-Path $out 'companion\firmware'
 New-Item -ItemType Directory -Force $fw | Out-Null
 Copy-Item $bin (Join-Path $fw 'deck.bin')
 $manifest = [ordered]@{
   version = $firmwareVersion
+  chip = 'esp32p4'
   file = 'deck.bin'
   size = (Get-Item $bin).Length
   sha256 = (Get-FileHash $bin -Algorithm SHA256).Hash.ToLower()
